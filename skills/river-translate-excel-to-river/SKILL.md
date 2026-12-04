@@ -55,9 +55,10 @@ Load the river-build-workflow skill now if it is not loaded: its pattern guide (
 1. Identify the main blocks of logic River will handle. They can be hierarchical.
 2. Map dependencies between blocks. They should flow in one direction.
 3. Map assumptions and scenarios with the "Excel assumptions and scenarios" table below and the river-build-workflow pattern: one Assumption node per assumption block, one Scenarios node for the scenario switch, a Combine scenarios node where results are compared across scenarios.
-4. Identify where River output must go back to Excel. River has no visualization or dashboarding, so every table a dashboard or chart reads needs an Excel output.
-5. Present the design as hierarchical bullet points: for each block a title, a one-line description, its inputs and its outputs.
-6. Ask the user to confirm or adjust, and whether to build everything at once or pause for review after each block. Do not touch the flow until they confirm.
+4. If the workbook only contains a choice of scenarios that groups different assumptions, you should offer the user to have assumption-specific choices that are grouped into their scenarios (e.g. the middle scenario would then for instance have all assumptions on their "medium" value). This creates transparency at the cost of having more parameters.
+5. Identify where River output must go back to Excel. River has no visualization or dashboarding, so every table a dashboard or chart reads needs an Excel output.
+6. Present the design as hierarchical bullet points: for each block a title, a one-line description, its inputs and its outputs.
+7. Ask the user to confirm or adjust, and whether to build everything at once or pause for review after each block. Do not touch the flow until they confirm.
 
 ## Step 4: implementation
 

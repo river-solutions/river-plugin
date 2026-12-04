@@ -109,6 +109,16 @@ Work in long format (one row per dimension combination) inside the model; pivot 
 - Keep time aggregation in Cumulative/Window and row logic in Column formulas, in separate nodes.
 - Forecast pattern: Forecast then Column formulas, e.g. `IF(year <= year_base, revenue, revenue_base * (1 + growth) ^ (year - year_base))`; no link to the previous year needed.
 
+**Instructions for formula components**
+
+- Each Formula component should have one expression only, unless they are closely related to each other (e.g. "cases averted" and "cases averted incl. partners") or it helps understanding to have them in the same component.
+- Too many expressions in a formula component is a sign that it should be expanded into multiple components, and possibly create multiple groups to better explain the logic.
+- Avoid SQL patterns such as NULLIF or COALESCE and prefer more readable CASE WHEN statements.
+- Note that Iterative formulas may require to have multiple expressions in the same component so that the iterations can work.
+- Avoid using Window formulas and prefer Cumulative aggregations if possible.
+- Consider that the formula component summary in the model map will only display approximately 200 characters before a scrollbar appears, so formulas should avoid being longer, unless it is necessary for readability.
+- Do not use CAST in a Formula, but use the Rename and Convert (`Select`) component. 
+
 ### Assumptions and scenarios
 
 River separates what Excel mixes in dropdowns and lookup formulas:
