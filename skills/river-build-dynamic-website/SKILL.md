@@ -110,6 +110,8 @@ Then check that these exist:
 - `<MODEL>/inputs/`
 - `<MODEL>/outputs/` (output CSVs from a River run; used to read the column names)
 
+`<MODEL>/output_units.json` is optional: River writes it only when unit management is on in the model.
+
 If something is missing, say in plain terms what is missing (for example "the export doesn't contain the scenario list") and ask the user to export again.
 
 ---
@@ -128,6 +130,8 @@ Infer column types from the header names (do not ask the user about types):
 - Year and count-like names → `integer`
 - Price, volume, ratio and quantity-like names → `float`
 - Everything else → `string`
+
+**d) Units:** if `<MODEL>/output_units.json` exists, read it. It maps each output CSV (e.g. `outputs/Out_beds.csv`) to the units of its columns, e.g. `{ "Beds": "bed", "Cost": "EUR" }`; columns that are not listed have no unit. If the file does not exist, the model does not manage units: the site shows no units.
 
 ---
 
@@ -174,6 +178,7 @@ Rules for the chart page:
 - Handle filters that only slice data already loaded (such as a dropdown) in the page, without re-running the model.
 - Use the `filters` option of `api.run()` for equality filters applied before rows are returned, to reduce the data size.
 - Show a loading/error status, and disable or flag scenarios that have `null` parameters.
+- **Units:** if `output_units.json` exists, show the unit wherever a value of that column appears: axis title (`Beds (bed)`), KPI value, tooltip and data-table header. Write the units into the page. A chart that mixes columns with different units needs a separate axis per unit, or separate charts. If the file does not exist, show no units, and never guess a unit from a column name.
 
 ---
 

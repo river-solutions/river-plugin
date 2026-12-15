@@ -43,6 +43,7 @@ Follow the actual modelling logic flow as the backbone of the document.
 4. **Inputs, outputs and assumptions reference**:
    - a table of every assumption, grouped by group, with its description and its options;
    - a summary of the output tables.
+   - when the model uses units of measure (they appear next to column names in the export), give each input, assumption and output column with its unit.
 
 ## Delivery
 

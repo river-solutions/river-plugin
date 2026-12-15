@@ -16,13 +16,14 @@ Every River tool except `get_help` and `get_node_types` takes a required `workbo
 - Help: `get_node_types` provides quick summary of usage, and links with Excel and SQL patterns.
 - Detailed help: `get_help` (no topic = help index; topics are the link targets in articles, e.g. `Dimension`, `LookupNodeViewModel`). Read the article of a component if needing detailed guidance. If `get_help` fails (older add-in), rely on this skill and suggest updating River.
 - Discovery: `list_workbooks`, `get_node_types` (creatable types with descriptions, SQL and Excel equivalents), `get_documentation`.
-- Nodes: `create_node`, `create_excel_input_node` (kind `Input` or `Assumption`), `create_excel_output_node`, `connect_nodes`, `disconnect_nodes`, `get_connections`.
-- Configuration: `get_node_config` (XML), `update_node_config` (edited XML), `get_node_info` (validity, status, errors).
+- Nodes: `create_node`, `create_excel_input_node` (kind `Input`, `Assumption` or `Constants`), `create_excel_output_node`, `connect_nodes`, `disconnect_nodes`, `get_connections`.
+- Configuration: `get_node_config` (XML), `update_node_config` (edited XML), `get_node_info` (validity, status, errors, unit warnings).
+- Units: `get_unit_management`, `set_unit_management`.
 - Data: `read_node_output` (schema, row counts, sample with filter), `run_scenarios`, `get_scenarios`, `update_scenarios`.
 - Layout: `get_node_layout` (all nodes at once), `get_node_position`, `set_node_position`, `update_layout` (many moves and group updates at once), `create_group`, `update_group`, `get_groups`.
-- Excel: `get_workbook_structure`, `read_range`, `create_sheet`, `select_range`, `copy_range`.
+- Excel: `get_workbook_structure`, `read_range`, `create_sheet`, `select_range`, `copy_range`, `rename_table`, `resize_table`, `write_range`.
 
-`create_excel_input_node` and `create_excel_output_node` create their Excel Table at the cell selected in Excel: call `select_range` first on an empty cell outside any table. `copy_range` overwrites its destination and cannot be undone: only target sheets and cells you created.
+`create_excel_input_node` and `create_excel_output_node` create their Excel Table at the cell selected in Excel: call `select_range` first on an empty cell outside any table. Give the new table a meaningful name with `rename_table` (the node follows); if data pasted into it is not inside the table, extend it with `resize_table`. To type values into cells, such as the units of a Define constants table or a header, use `write_range` instead of asking the user. `copy_range` overwrites its destination and cannot be undone: only target sheets and cells you created. Never write or copy an Excel Table's header row and its content in the same `copy_range` or `write_range` call: Excel then deletes the table and recreates it. Call the tool twice, once for the header row and once for the content.
 
 ## Workflow
 
@@ -42,6 +43,15 @@ Every River tool except `get_help` and `get_node_types` takes a required `workbo
 - **Missing values** propagate in formulas (`A + B` is null if either is), are ignored in aggregations and in Lookup/Breakdown matching; `AND`/`OR` differ from Excel. Handle them explicitly with `IFNULL`, `COALESCE`, `IS NOT NULL`. `get_help('NullValues')`.
 - **Data quality checks** are non-blocking warnings: mandatory (always on), recommended (on by default), optional (off). Keep them on; disable one only for a clear, documented reason and tell the user. Read them in `get_node_info` (`checkStatus`, `checks`), toggle them with `set_check_enabled`. `get_help('DataQualityChecks')`.
 - Types and dates: `get_help('DataTypes')`, `get_help('WorkingWithDatesAndTimes')`.
+- **Units** of measure (optional, per flow): see Units below.
+
+### Units
+
+Use them when the user asks, or when the model mixes quantities and prices (MWh, EUR/MWh, t, %...) and the user agrees. Check with `get_unit_management`; turn on with `set_unit_management(true)`.
+- **Where to set them** (`<Unit>` in the column XML): Excel input / Validate columns, Assumption columns, and each formula column of Column / Window / Iterative formulas. Define constants reads units from a column of its Excel table (`<UnitColumn>`). Other components carry units through on their own (Summarize, Pivot, Lookup...). Excel output can show units in headers (`<ShowUnitsInHeaders>`).
+- **Syntax**: free text combined with `*`, `/` and parentheses: `EUR/MWh`, `EUR/(MWh*h)`. Comparison ignores case, spaces and order; identical symbols cancel. No conversion or scale: `kEUR` and `EUR` are different units. Empty = no unit. A literal `0` matches any unit.
+- **Check** after configuring a node: `get_node_info` `hasConfigurationWarning` true = unit mismatch (message in `errors`); the node still runs, but fix it. For formula columns the error gives the unit the expression produces: either the expression is wrong (e.g. adding EUR to MWh) or the column's `<Unit>` should become that unit. Decide which from the user's intent; never copy a computed unit that hides a formula error. Filter expressions are checked too (e.g. comparing kEUR with EUR); fix the expression, there is no unit to set.
+- `read_node_output` shows each column's `unit`. Full rules: `get_help('UnitManagement')`.
 
 ## Pattern guide
 
@@ -51,11 +61,29 @@ Every River tool except `get_help` and `get_node_types` takes a required `workbo
 |---|---|
 | Data in an Excel Table | Excel input (`create_excel_input_node` kind `Input`); it includes Validate: mark dimensions there |
 | Parameters with alternative options | Excel input kind `Assumption` (see Assumptions and scenarios) |
+| Single values used in formulas (inflation rate, conversion factor) | Define constants (`create_excel_input_node` kind `Constants`, see Constants) |
 | CSV file | CSV Import, then Validate |
 | Rename, drop or retype columns | Rename and Convert (`Select`) |
 | Re-check structure after cleaning | Validate (`DataValidation`): dimensions, master dimensions, checks |
 
 Place a Validate after each import or cleaning stage, before core logic. Excel Input and Excel Assumption have their own validation built-in. `get_help('Tutorials/05_Importing_data.en-US.md')`.
+
+### Constants
+
+A **Define constants** node turns each row of an Excel Table (name, value, optional unit) into a constant. Use it for single values with no dimensions and no alternative options, instead of hard-coding them in expressions or merging a one-row table with **All Combinations**. A value that varies by a dimension or switches between scenarios is an **Assumption**.
+
+- Write `$name`, or `$"name with spaces"`, in Column, Window and Iterative formulas and in Filter, exactly as in the name column.
+- No connection is needed: constants apply to the whole flow, and these components rerun when a value changes.
+- A name can be defined only once in the flow. A misspelled `$name` is not an execution error: it gives null, so check results for unexpected nulls.
+- Each value keeps the type of its own cell (whole number, decimal, date, TRUE/FALSE, text).
+
+Build it before the formulas that use it: `create_excel_input_node` kind `Constants`, fill its table, then set the columns with `update_node_config`, using the table's headers:
+```xml
+<NameColumn>Name</NameColumn>
+<ValueColumn>Value</ValueColumn>
+<UnitColumn>Unit</UnitColumn> <!-- required when unit management is on -->
+```
+`get_help('DefineConstantsNodeViewModel')`.
 
 ### Merging two tables
 
@@ -177,6 +205,7 @@ Procedure:
          <Name>NewColumn</Name>
          <IsDimension>false</IsDimension>
          <Expression>1=1</Expression>
+         <Unit></Unit> <!-- only when unit management is on -->
        </FormulaColumn>
      </Columns>
      ```
@@ -212,7 +241,7 @@ Procedure:
        </SelectableColumnWithMatch>
      </Columns>
      ```
-4. **Verify** with `get_node_info`: `isValid` true = valid configuration; status `Done` = executed; `Initialized` = not fully connected or invalid configuration; `Error` = execution error (read the errors); `Invalid` = an upstream node is in error.
+4. **Verify** with `get_node_info`: `isValid` true = valid configuration (with units on, also `hasConfigurationWarning` false); status `Done` = executed; `Initialized` = not fully connected or invalid configuration; `Error` = execution error (read the errors); `Invalid` = an upstream node is in error.
    **Data quality checks** (once `Done`): `checkStatus` is `OK` or `Failed`; each entry of `checks` has `collection` and `id` (its address), `type` (e.g. `NullValues`, `DuplicatedValues`, `NoMatchLeft`, `ValuesMissingFromMaster`), `priority`, `isEnabled`, `isFailed`, `failedCount` and the first `failedItems`.
    - A failed check means the data does not fit the design: fix the cause (wrong dimensions, wrong matching columns, missing master values, dirty input) before going on, or report it to the user if it is in their data.
    - Turn on an optional check that guards this step (e.g. nulls on a new column) with `set_check_enabled(nodeId, collection, id, true)`.

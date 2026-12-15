@@ -44,13 +44,13 @@ In the ChatGPT app:
 
 ## Updating the plugin
 
-From this point, the skills are available in Claude or Codex. They will update automatically when a new version is published.
-
-The MCP connector will check that your version of the plugin is compatible with the version of the Excel Add-In and let you know.
+From this point, the skills are available in Claude or Codex. The MCP connector will check that your version of the plugin is compatible with the version of the Excel Add-In and let you know.
 
 If your version of the Excel Add-in is outdated, fully close Excel and reopen it while online, it will automatically download and install the newest version.
 
-If your version of the plugin is outdated and doesn't update automatically, you can force a refresh. In Claude:
+Before using the plugin, check if an update is available as the AI tools don't update them automatically. 
+
+In Claude:
 
 - Go to **Plugins**
 - Click the **+ Add** button on the top right and select **Manage marketplaces**

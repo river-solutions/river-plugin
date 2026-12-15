@@ -35,6 +35,8 @@ head -1 model/outputs/Out_something.csv
 ```
 Use these to populate the `columns` map in `config.json`. Infer types: years/counts → `integer`, monetary/physical quantities → `float`, everything else → `string`.
 
+If `output_units.json` exists in the model directory, it maps each output CSV (e.g. `outputs/Out_something.csv`) to the units of its columns (`{ "Value": "EUR" }`; unlisted columns have no unit). Show these units in axis titles, KPIs, tooltips and table headers. River only writes this file when unit management is on: without it, show no units and do not guess them from column names.
+
 **4. Update `config.json`** — add one entry per output to the `outputs` array:
 ```json
 {

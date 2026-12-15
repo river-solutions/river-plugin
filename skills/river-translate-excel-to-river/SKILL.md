@@ -18,14 +18,14 @@ Load the River MCP tools with ToolSearch if they are not in the tool list (their
 Every River tool takes a required `workbook` parameter, set to a name returned by `list_workbooks`. Use the same name on every call.
 
 - Discovery: `list_workbooks`, `get_node_types` (types accepted by `create_node`, with descriptions and Excel equivalents), `get_documentation`, `get_help` (River help articles; no topic = index).
-- Nodes: `create_node`, `create_excel_input_node` (kind `Input` or `Assumption`), `create_excel_output_node`, `connect_nodes`, `disconnect_nodes`, `get_connections`.
+- Nodes: `create_node`, `create_excel_input_node` (kind `Input`, `Assumption` or `Constants`), `create_excel_output_node`, `connect_nodes`, `disconnect_nodes`, `get_connections`.
 - Configuration: `get_node_config` (returns XML), `update_node_config` (takes the edited XML), `get_node_info` (validity, status, errors).
 - Data outputs: `read_node_output` (schema, row counts and a sample of a node's result, with optional filter and columns), `run_scenarios` (refills Combine scenarios nodes).
 - Layout and structure: `get_node_layout` (all nodes at once), `get_node_position`, `set_node_position`, `update_layout` (many moves and group updates at once), `create_group`, `update_group`, `get_groups`.
 - Excel reading: `get_workbook_structure` (sheets, tables, names, charts and their sources, PivotTables, dropdowns), `read_range` (values and/or formulas, row-limited).
-- Excel cells: `create_sheet` (new empty sheet), `select_range` (activates the workbook and sheet and selects cells), `copy_range` (copies cells within the workbook; `valuesOnly` true pastes values only).
+- Excel cells: `create_sheet` (new empty sheet), `select_range` (activates the workbook and sheet and selects cells), `copy_range` (copies cells within the workbook; `valuesOnly` true pastes values only), `rename_table` (renames an Excel Table; its node follows), `resize_table` (sets an Excel Table's range, header row included), `write_range` (types values into cells from a top-left cell, e.g. units next to existing constants).
 
-`create_excel_input_node` and `create_excel_output_node` create their Excel Table at the cell currently selected in Excel, in the active workbook. Before each call, place the selection with `select_range` on an empty cell outside any existing table. `select_range` and `copy_range` change what the user sees in Excel, and `copy_range` overwrites its destination and cannot be undone: only ever target sheets and cells you created.
+`create_excel_input_node` and `create_excel_output_node` create their Excel Table at the cell currently selected in Excel, in the active workbook. Before each call, place the selection with `select_range` on an empty cell outside any existing table. `select_range` and `copy_range` change what the user sees in Excel, and `copy_range` overwrites its destination and cannot be undone: only ever target sheets and cells you created. Never write or copy an Excel Table's header row and its content in the same `copy_range` or `write_range` call: Excel then deletes the table and recreates it. Call the tool twice, once for the header row and once for the content.
 
 ## Step 0: setup
 
@@ -40,6 +40,8 @@ Read the workbook live with `get_workbook_structure`, then `read_range` on the b
 - blocks of cells and their orientation (time running horizontally vs records running vertically);
 - Excel Tables used as inputs or in calculations;
 - what feeds the dashboards and charts;
+- constants: single parameter cells, often named or referenced absolutely (`$B$2`) by many formulas (rates, factors, base year);
+- units of measure: in headers ("Price (EUR/MWh)", "Volume [t]"), in a unit column next to the values, or in labels and number formats;
 - assumptions and scenarios: blocks of alternative values (Low / Base / High), the dropdown cells choosing between them (`get_workbook_structure` lists dropdowns), a master scenario cell or table driving several dropdowns, and Data Tables or blocks repeating results per scenario.
 
 ## Step 2: feedback
@@ -50,12 +52,13 @@ Read the workbook live with `get_workbook_structure`, then `read_range` on the b
 
 ## Step 3: conceptual design
 
-Load the river-build-workflow skill now if it is not loaded: its pattern guide (which component for which operation, dimensions, assumptions and scenarios) and its node procedure are used from here on.
+Load the river-build-model skill now if it is not loaded: its pattern guide (which component for which operation, dimensions, assumptions and scenarios) and its node procedure are used from here on.
 
 1. Identify the main blocks of logic River will handle. They can be hierarchical.
 2. Map dependencies between blocks. They should flow in one direction.
 3. Map assumptions and scenarios with the "Excel assumptions and scenarios" table below and the river-build-workflow pattern: one Assumption node per assumption block, one Scenarios node for the scenario switch, a Combine scenarios node where results are compared across scenarios.
-4. If the workbook only contains a choice of scenarios that groups different assumptions, you should offer the user to have assumption-specific choices that are grouped into their scenarios (e.g. the middle scenario would then for instance have all assumptions on their "medium" value). This creates transparency at the cost of having more parameters.
+   Single parameter cells without options or dimensions become rows of one Define constants node, used as `$name` in formulas (river-build-model "Constants").
+4. If the workbook shows units, propose turning on unit management: River then checks that formulas combine units consistently, which often reveals mistakes the Excel model hid. Units are set per column on inputs, assumptions and formula columns (river-build-model "Units").
 5. Identify where River output must go back to Excel. River has no visualization or dashboarding, so every table a dashboard or chart reads needs an Excel output.
 6. Present the design as hierarchical bullet points: for each block a title, a one-line description, its inputs and its outputs.
 7. Ask the user to confirm or adjust, and whether to build everything at once or pause for review after each block. Do not touch the flow until they confirm.
@@ -69,17 +72,18 @@ Go block by block. Each block becomes one River documentation group of at most 1
 1. **Choose the node.**
    - Data that lives in Excel: create an Excel input (kind `Input` for data, `Assumption` for parameters and assumptions) and copy the source data into it. Never move or overwrite the original data.
      1. Once per model, `create_sheet` for the River input tables (e.g. `River inputs`). Leave a few empty columns between tables.
-     2. `select_range` on the cell where the table goes, then `create_excel_input_node`.
+     2. `select_range` on the cell where the table goes, then `create_excel_input_node`, then `rename_table` to give the table a name matching the source data (e.g. `Sales_Input`).
      3. `copy_range` the source block without header row, onto the new table's top-left cell with `valuesOnly` true (River works on values; formulas would keep pointing at the original sheets). If the source has no header row, ask the user for column names. If it has, use `copy_range` a second time on the header row only.
-     4. Check with `get_node_config` and `get_node_info` that the node sees the expected columns and rows. If the table did not grow to fit the pasted data, ask the user to resize it (Table Design > Resize Table) and check again.
-   - Processing steps: pick the component with the river-build-workflow pattern guide, using `get_node_types` for the Excel equivalents.
+     4. Check with `get_node_config` and `get_node_info` that the node sees the expected columns and rows. If the table did not grow to fit the pasted data, extend it with `resize_table` to the whole pasted block, header row included, and check again.
+   - Single parameter cells: `create_excel_input_node` kind `Constants`, once, in the same way. `copy_range` each name (its label cell) and value into one row, with the unit in a third column when units are on, then `resize_table` to the whole block and set `NameColumn`, `ValueColumn` and `UnitColumn` (river-build-model "Constants"). Type names or units that exist nowhere in the workbook with `write_range`. `valuesOnly` drops number formats, so check that a date constant is still a date.
+   - Processing steps: pick the component with the river-build-model pattern guide, using `get_node_types` for the Excel equivalents.
    - Results needed in Excel: `create_sheet` once for the River outputs (e.g. `River outputs`) unless the design puts them elsewhere, then an Excel output.
-2. **Connect, configure, verify, check and place** the node with the "Adding a node" procedure of the river-build-workflow skill. When checking results, compare `read_node_output` (filter on a few keys, e.g. one product and year) with `read_range` on the matching Excel cells, and tell the user about any mismatch.
+2. **Connect, configure, verify, check and place** the node with the "Adding a node" procedure of the river-build-model skill. When checking results, compare `read_node_output` (filter on a few keys, e.g. one product and year) with `read_range` on the matching Excel cells, and tell the user about any mismatch.
 3. **Read the data quality checks** in `get_node_info` (`checkStatus`, `checks`). Failed checks often reveal what the Excel model hid: duplicated keys a VLOOKUP silently took the first match of, blanks treated as zero, values missing from a lookup table that ended as `#N/A` or were wrapped in IFERROR. Do not disable a check to make the translation pass: keep it on, note it with its `failedItems`, and tell the user. If the Excel model relies on that behaviour on purpose (e.g. IFERROR to 0), reproduce it explicitly in River and only then disable the check with `set_check_enabled`, saying why.
 
 ### Excel assumptions and scenarios
 
-Build them with the river-build-workflow "Assumptions and scenarios" procedure. Translate the Excel constructs as follows:
+Build them with the river-build-model "Assumptions and scenarios" procedure. Translate the Excel constructs as follows:
 
 | In Excel | In River |
 |---|---|
