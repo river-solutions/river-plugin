@@ -1,0 +1,23 @@
+{
+  "manifest_version": "0.2",
+  "name": "River MCP server",
+  "version": "0.3.0",
+  "description": "Access River features in the active Excel workbook",
+  "author": {
+    "name": "River Solutions",
+    "email": "info@river-solutions.com",
+    "url": "https://www.river-solutions.com"
+  },
+  "server": {
+    "type": "binary",
+    "entry_point": "River.McpServer.exe",
+    "mcp_config": {
+      "command": "${__dirname}/River.McpServer.exe",
+      "args": [],
+      "env": {}
+    }
+  },
+  "tools_generated": true,
+  "license": "MIT",
+  "icon":  "Logo_dark.png"
+}
