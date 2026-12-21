@@ -12,5 +12,10 @@
       "args": []
     }
   },
-  "icon": "./assets/river_logo.png"
+  "icon": "./assets/river_logo.png",
+  "privacyPolicyUrl": "https://www.river-solutions.com/privacy",
+  "termsOfServiceUrl ": "https://www.river-solutions.com/privacy",
+  "homepage ": "https://www.river-solutions.com",
+  "supportUrl": "mailto:info@river-solutions.com",
+  "repository": "https://github.com/river-solutions/river-plugin"
 }
